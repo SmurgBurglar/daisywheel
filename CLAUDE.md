@@ -1,6 +1,7 @@
 # Notes for Claude Code
 
-Daisywheel replaces Steam's controller on-screen keyboard. Read README.md first.
+Daisywheel replaces Steam's controller on-screen keyboard. Read README.md first, then
+docs/HISTORY.md (what was built, what broke, and the current status / next test).
 
 ## How it hooks Steam
 - Steam's keyboard React class (in `virtualkeyboard.js`; has `OnGamepadButtonDown` and
