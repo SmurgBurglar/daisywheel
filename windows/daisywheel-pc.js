@@ -362,29 +362,29 @@
     function fontCss(key) { return (FONTS.find((f) => f.key === key) ?? FONTS[0]).css; }
     const clampSize = (n, d) => (typeof n === "number" && isFinite(n) ? Math.max(WORD_SIZE_MIN, Math.min(WORD_SIZE_MAX, Math.round(n))) : d);
     const fontKey = (f, d) => FONTS.some((x) => x.key === f) ? f : typeof f === "string" && OLD_FONTS[f] ? OLD_FONTS[f] : d;
-    const DEFAULT_LOOK = { size: 100, posX: 0, posY: 0, opacity: 100 };
     const KEY_POSITIONS = ["top", "left", "right", "bottom"];
     /** A key order: all four positions, each once; anything else is the default. */
     function keyOrderOf(v) {
         return Array.isArray(v) && v.length === 4 && KEY_POSITIONS.every((p) => v.includes(p)) ? [...v] : [...KEY_POSITIONS];
     }
     const DEFAULTS = {
-        profile: "match", colours: {},
-        active: { ...DEFAULT_LOOK },
-        idleEnabled: true, idleAfter: 3,
-        idle: { size: 60, posX: 0, posY: 100, opacity: 40 },
+        // Kate's Deck settings (12 Dec 2026).
+        profile: "custom", colours: {},
+        active: { size: 60, posX: 0, posY: 100, opacity: 60 },
+        idleEnabled: true, idleAfter: 5,
+        idle: { size: 40, posX: 0, posY: 100, opacity: 40 },
         showHints: true,
         monoButtons: false,
         outlineButtons: false,
         keyOrder: ["top", "left", "right", "bottom"],
-        censor: true,
+        censor: false,
         desktopFloat: true,
         showPreview: true,
-        wordSize: 19,
-        letterSize: 22,
+        wordSize: 24,
+        letterSize: 24,
         font: "steam",
         perGame: {},
-        skinTone: 0,
+        skinTone: 5,
         recentColours: [],
         favColours: [],
     };

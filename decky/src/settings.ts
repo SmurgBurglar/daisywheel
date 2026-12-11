@@ -90,22 +90,23 @@ function keyOrderOf(v: unknown): KeyPos[] {
 }
 
 export const DEFAULTS: Settings = {
-  profile: "match", colours: {},
-  active: { ...DEFAULT_LOOK },
-  idleEnabled: true, idleAfter: 3,
-  idle: { size: 60, posX: 0, posY: 100, opacity: 40 },
+  // Kate's Deck settings (12 Dec 2026).
+  profile: "custom", colours: {},
+  active: { size: 60, posX: 0, posY: 100, opacity: 60 },
+  idleEnabled: true, idleAfter: 5,
+  idle: { size: 40, posX: 0, posY: 100, opacity: 40 },
   showHints: true,
   monoButtons: false,
   outlineButtons: false,
   keyOrder: ["top", "left", "right", "bottom"],
-  censor: true,
+  censor: false,
   desktopFloat: true,
   showPreview: true,
-  wordSize: 19,
-  letterSize: 22,
+  wordSize: 24,
+  letterSize: 24,
   font: "steam",
   perGame: {},
-  skinTone: 0,
+  skinTone: 5,
   recentColours: [],
   favColours: [],
 };

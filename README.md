@@ -77,3 +77,10 @@ Windows: see `windows/README.md`.
 - Word list: top 10,000 English words from first20hours/google-10000-english
   (via the MIT-licensed npm package `most-common-words-by-language`).
 - Wheel look based on DaisywheelJS (from the original daisywheel-steam-replacement project).
+
+## Defaults
+
+A fresh install starts with: wheel at 60% size and 60% opacity at the bottom of the screen; after
+5 seconds idle it shrinks to 40% size and 40% opacity; Text size and Letter size 24; swear-word
+filter off; button labels on; Steam's font; colours from your Steam theme (Custom, with no colours
+changed); emoji skin tone: the fifth one. Reset to defaults (More settings) returns to these.

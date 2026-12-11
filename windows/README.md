@@ -99,7 +99,8 @@ Add any of these to `daisywheel-settings.json` (they apply live):
 }
 ```
 
-- `wordSize`: 12–40 (default 19). The outer ring grows and shrinks with it.
+- `wordSize`: 12–40 (default 24). The outer ring grows and shrinks with it.
+- `letterSize`: 14–38 (default 24), the letters and emoji on the petals.
 - `font`: `steam`, `noto`, `dejavu`, `cantarell`, `adwaita`, `serif`, `dejavuserif`, `hack`, `robotomono`
   (fonts on the Steam Deck; on Windows each falls back to a look-alike if it is not installed).
   Older names (`arial`, `georgia`, ...) still work and map to the nearest of these.
