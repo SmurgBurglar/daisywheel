@@ -16,7 +16,10 @@ built-in Chromium debugger.
 
 Controls are the same as on the Deck: left stick or d-pad picks a petal,
 X/Y/B/A type, LB backspace, RB space, hold LT numbers, hold RT capitals,
-Menu = Enter, View = close.
+Menu = Enter, View = on-screen settings (B with the stick centred closes the keyboard).
+Changes made in the on-screen settings (including the colour selector's Recent and
+Favourites) are written to `daisywheel-settings.json` by the watcher within about a second,
+so they are kept. The colour selector is the same as on the Deck (see the main README).
 
 ## Start automatically (no .bat each time)
 
@@ -90,14 +93,16 @@ Add any of these to `daisywheel-settings.json` (they apply live):
 
 ```json
 "wordSize": 24,
-"font": "verdana",
+"font": "dejavu",
 "perGame": {
-  "1376260": { "name": "Some game", "wordSize": 30, "font": "georgia" }
+  "1376260": { "name": "Some game", "wordSize": 30, "font": "serif" }
 }
 ```
 
 - `wordSize`: 12–40 (default 19). The outer ring grows and shrinks with it.
-- `font`: `steam`, `arial`, `verdana`, `tahoma`, `trebuchet`, `georgia`, `courier`, `comic`, `impact`.
+- `font`: `steam`, `noto`, `dejavu`, `cantarell`, `adwaita`, `serif`, `dejavuserif`, `hack`, `robotomono`
+  (fonts on the Steam Deck; on Windows each falls back to a look-alike if it is not installed).
+  Older names (`arial`, `georgia`, ...) still work and map to the nearest of these.
 - `perGame`: settings used while that game is running, keyed by its Steam app id
   (the number in the game's store page address). Leave out `wordSize` or `font`
   to use the general one. When you open the wheel in a game, its app id and

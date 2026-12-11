@@ -28,6 +28,27 @@ function Log([string]$line) {
   } catch {}
 }
 
+# Steam's controller layout for its keyboard ("Keyboard" action set in controller_base\basicui*.vdf)
+# fires B only when it's let go, so holding B can't repeat. Make it fire on press, like every other
+# set. Keeps a .daisywheel-backup copy of each file; redone after Steam updates replace the files.
+# Steam reads the change when it next starts.
+# OFF: this stopped all controller input on the Deck after a restart; not called.
+function Repair-SteamB {
+  try {
+    $steamDir = (Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -Name SteamPath -ErrorAction SilentlyContinue).SteamPath
+    if (-not $steamDir) { return }
+    $pattern = '("button_b"\s*\{\s*"activators"\s*\{\s*)"release"(\s*\{\s*"bindings"\s*\{\s*"binding"\s*"game_action Keyboard B, Back")'
+    foreach ($f in Get-ChildItem -Path (Join-Path $steamDir 'controller_base') -Filter 'basicui*.vdf' -ErrorAction SilentlyContinue) {
+      $text = [IO.File]::ReadAllText($f.FullName)
+      if ($text -notmatch $pattern) { continue }
+      $backup = "$($f.FullName).daisywheel-backup"
+      [IO.File]::WriteAllText($backup, $text)
+      [IO.File]::WriteAllText($f.FullName, [regex]::Replace($text, $pattern, '$1"Full_Press"$2'))
+      Log "Steam's keyboard layout ($($f.Name)): B now fires on press (restart Steam to use it; backup: $($f.Name).daisywheel-backup)"
+    }
+  } catch { Log "couldn't change Steam's keyboard layout for B: $($_.Exception.Message)" }
+}
+
 function Get-SettingsJson {
   if (-not (Test-Path $settingsPath)) { return 'null' }
   try { $raw = Get-Content -Raw -Encoding UTF8 $settingsPath; $null = $raw | ConvertFrom-Json; return $raw } catch { Log "daisywheel-settings.json isn't valid JSON; ignoring it"; return 'null' }
@@ -41,6 +62,18 @@ function Sync-Settings($target) {
   $json = Get-SettingsJson
   $res = Invoke-Js $target.webSocketDebuggerUrl "window.__daisywheelPC ? JSON.stringify(window.__daisywheelPC.applySettings($json)) : 'not installed'"
   if ($res -ne 'not installed') { $script:settingsStamp = $stamp; Log "settings applied: $res" }
+}
+
+# Save changes made on the wheel itself (colours, recent / favourite colours...) to the settings file.
+function Save-WheelSettings($target) {
+  $json = Invoke-Js $target.webSocketDebuggerUrl "window.__daisywheelPC && window.__daisywheelPC.takeSettings ? window.__daisywheelPC.takeSettings() : ''"
+  if (-not $json -or $json.StartsWith('ERROR')) { return }
+  try {
+    $null = $json | ConvertFrom-Json
+    [IO.File]::WriteAllText($settingsPath, $json, (New-Object Text.UTF8Encoding $false))
+    $script:settingsStamp = (Get-Item $settingsPath).LastWriteTimeUtc.Ticks
+    Log "settings changed on the wheel; saved"
+  } catch { Log "couldn't save the wheel's settings: $($_.Exception.Message)" }
 }
 
 function Get-Target {
@@ -90,6 +123,7 @@ function Watch-Step($target, [int]$tick) {
     if ($state -eq 'undefined') { Start-Sleep -Seconds 3; Inject $target; return }
     if ((Get-Item $bundlePath).LastWriteTimeUtc.Ticks -ne $script:bundleStamp) { Log "daisywheel-pc.js changed; updating"; Inject $target; return }
   }
+  Save-WheelSettings $target
   Sync-Settings $target
   if ($tick % 3 -eq 0) {
     $d = Invoke-Js $target.webSocketDebuggerUrl "window.__daisywheelPC && window.__daisywheelPC.diag ? JSON.stringify(window.__daisywheelPC.diag()) : ''"
@@ -117,6 +151,78 @@ if ($Launch -and -not (Get-Target)) {
   Start-Process -FilePath $steamExe -ArgumentList '-cef-enable-debugging', '-bigpicture'
 }
 
+# The wheel's window goes over everything, the taskbar included. Windows puts the
+# taskbar back on top when it shows (e.g. set to auto-hide), so while the wheel is
+# showing it's raised again four times a second. SWP_NOACTIVATE: focus isn't taken.
+try {
+  Add-Type -Namespace DW -Name Top -MemberDefinition @"
+public delegate bool EnumProc(System.IntPtr h, System.IntPtr p);
+[System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, System.IntPtr p);
+[System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder s, int n);
+[System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(System.IntPtr h);
+[System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindow(System.IntPtr h);
+[System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(System.IntPtr h, System.IntPtr after, int x, int y, int cx, int cy, uint flags);
+static System.IntPtr wheel = System.IntPtr.Zero;
+static int sinceSearch = 0;
+public static void Raise() {
+  if (wheel == System.IntPtr.Zero || !IsWindow(wheel)) {
+    if (sinceSearch++ % 8 != 0) return; // look for the window every 2 s, not every time
+    wheel = System.IntPtr.Zero;
+    EnumWindows((h, p) => {
+      var sb = new System.Text.StringBuilder(64);
+      GetWindowText(h, sb, 64);
+      if (sb.ToString() == "Daisywheel") { wheel = h; return false; }
+      return true;
+    }, System.IntPtr.Zero);
+    if (wheel == System.IntPtr.Zero) return;
+  }
+  // HWND_TOPMOST; SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER
+  if (IsWindowVisible(wheel)) SetWindowPos(wheel, new System.IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200);
+}
+public static bool Shown() { return wheel != System.IntPtr.Zero && IsWindow(wheel) && IsWindowVisible(wheel); }
+"@
+} catch { }
+# The text around the text cursor in the focused program, through UI Automation (what
+# screen readers use), so the wheel can offer corrections for the word the cursor is in.
+# Only read while the wheel is showing. Returns before + [char]1 + after, or "".
+try {
+  Add-Type -ReferencedAssemblies UIAutomationClient, UIAutomationTypes -TypeDefinition @"
+using System; using System.Windows.Automation; using System.Windows.Automation.Text;
+namespace DW { public static class Caret {
+  public static string Around() {
+    try {
+      var el = AutomationElement.FocusedElement; if (el == null) return "";
+      object p; if (!el.TryGetCurrentPattern(TextPattern.Pattern, out p)) return "";
+      var sel = ((TextPattern)p).GetSelection(); if (sel.Length == 0) return "";
+      var c = sel[0];
+      if (c.CompareEndpoints(TextPatternRangeEndpoint.Start, c, TextPatternRangeEndpoint.End) != 0) return ""; // text selected
+      var b = c.Clone(); b.MoveEndpointByUnit(TextPatternRangeEndpoint.Start, TextUnit.Character, -40);
+      var a = c.Clone(); a.MoveEndpointByUnit(TextPatternRangeEndpoint.End, TextUnit.Character, 40);
+      return b.GetText(-1) + "\u0001" + a.GetText(-1);
+    } catch { return ""; }
+  }
+} }
+"@
+} catch { }
+$script:lastCaret = $null
+function Send-Caret {
+  if (-not $target) { return }
+  $around = ""
+  try { if ([DW.Top]::Shown()) { $around = [DW.Caret]::Around() } } catch { return }
+  if ($around -eq $script:lastCaret) { return }
+  $script:lastCaret = $around
+  $parts = $around -split [char]1, 2
+  $json = ConvertTo-Json -Compress @([string]$parts[0], [string]$(if ($parts.Count -gt 1) { $parts[1] } else { "" }))
+  try { Invoke-Js $target.webSocketDebuggerUrl "window.__daisywheelPC && window.__daisywheelPC.caret && window.__daisywheelPC.caret(...$json)" | Out-Null } catch { }
+}
+function Wait-Second {
+  for ($k = 0; $k -lt 4; $k++) {
+    try { [DW.Top]::Raise() } catch { }
+    Send-Caret
+    Start-Sleep -Milliseconds 250
+  }
+}
+
 # In watch mode without -Launch (e.g. started at logon) just wait for Steam quietly.
 if ($Watch) { Stop-OtherWatchers; Log "watcher started" }
 if ($Watch -and -not $Launch) {
@@ -132,7 +238,7 @@ if ($Watch -and -not $Launch) {
       } catch { Log "watcher error: $($_.Exception.Message)" }
     }
     $tick++
-    Start-Sleep -Seconds 1
+    Wait-Second
   }
 }
 
@@ -163,5 +269,5 @@ while ($true) {
     } catch { Log "watcher error: $($_.Exception.Message)" }
   }
   $tick++
-  Start-Sleep -Seconds 1
+  Wait-Second
 }

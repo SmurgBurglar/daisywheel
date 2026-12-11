@@ -76,21 +76,39 @@ export function recentIcon(): any { search(); return icons?.Recent ?? null; }
 /** One of Steam's monochrome icon components by name (e.g. "Emoji", "Close"), or null. */
 export function steamIcon(name: string): any { search(); return icons?.[name] ?? null; }
 
-/** The text for emoji #index, with the skin tone the user picked in Steam's keyboard. */
-export function emojiText(index: number): string {
+// Skin-tone modifiers, indexed by Steam's tint (1 light .. 5 dark).
+const TINTS = ["", "\u{1F3FB}", "\u{1F3FC}", "\u{1F3FD}", "\u{1F3FE}", "\u{1F3FF}"];
+
+/**
+ * Fill in Steam's placeholders the way its keyboard does (function `Le` in
+ * virtualkeyboard.js): keys can hold "*DEFAULT_PLACEHOLDER*" (emoji marker
+ * U+FE0F when no tint is chosen) and "%TINT_PLACEHOLDER%" (where the skin tone goes).
+ */
+export function applyTint(key: string, tint: number): string {
+  if (!(tint >= 1 && tint <= 5)) return key.replace("*DEFAULT_PLACEHOLDER*", "\uFE0F").replace("%TINT_PLACEHOLDER%", "");
+  const k = key.replace("*DEFAULT_PLACEHOLDER*", "");
+  return k.includes("%TINT_PLACEHOLDER%") ? k.replace("%TINT_PLACEHOLDER%", TINTS[tint]) : k + TINTS[tint];
+}
+
+/** Names of the skin tones (0 = default), with a hand to show each. */
+export const SKIN_TONES: [string, string][] = [
+  ["Default", "\u270B"], ["Light", "\u270B\u{1F3FB}"], ["Medium-light", "\u270B\u{1F3FC}"],
+  ["Medium", "\u270B\u{1F3FD}"], ["Medium-dark", "\u270B\u{1F3FE}"], ["Dark", "\u270B\u{1F3FF}"],
+];
+
+/**
+ * The text for emoji #index. Skin tone: the wheel's own choice (1..5) if set,
+ * otherwise the one picked for this emoji in Steam's keyboard, if any.
+ */
+export function emojiText(index: number, tone = 0): string {
   const e = store?.FullEmojiList?.[index];
   if (!e) return "";
-  let key: string = e.key;
-  if (e.nNumTints === 1) {
-    let tint = -1;
-    try { tint = store.GetEmojiTint(index); } catch { /* ignore */ }
-    if (tint >= 1 && tint <= 5) {
-      const mod = String.fromCodePoint(0x1f3fa + tint); // 1F3FB light .. 1F3FF dark
-      const first = String.fromCodePoint(key.codePointAt(0)!);
-      key = first + mod + key.slice(first.length).replace(/^️/, "");
-    }
+  let tint = -1;
+  if (e.nNumTints) {
+    if (tone >= 1 && tone <= 5) tint = tone;
+    else { try { tint = store.GetEmojiTint(index); } catch { /* ignore */ } }
   }
-  return key;
+  return applyTint(String(e.key), tint);
 }
 
 export function categoryIndices(c: Category): number[] {
@@ -120,4 +138,23 @@ export function noteUsed(index: number): void {
   const c = loadCounts();
   c[index] = (c[index] ?? 0) + 1;
   try { localStorage.setItem(COUNTS_KEY, JSON.stringify(c)); } catch { /* ignore */ }
+}
+
+/**
+ * Steam's text fields use "Motiva Sans", which has no emoji, so typed emoji are
+ * drawn from whatever font has them (on the Deck often black and white ones).
+ * Add Steam's colour emoji font (Twemoji) to "Motiva Sans" for emoji characters
+ * only (unicode-range), so letters, digits and symbols like (c) are unchanged.
+ */
+const EMOJI_FONT_ID = "daisywheel-emoji-font";
+const EMOJI_RANGE = "U+200D, U+20E3, U+231A-231B, U+23E9-23F3, U+23F8-23FA, U+2600-27BF, U+2934-2935, U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299, U+FE0F, U+1F000-1FAFF, U+E0020-E007F";
+export function installEmojiFont(doc: Document | null | undefined): void {
+  if (!doc?.head || doc.getElementById(EMOJI_FONT_ID)) return;
+  const st = doc.createElement("style");
+  st.id = EMOJI_FONT_ID;
+  st.textContent = `@font-face { font-family: "Motiva Sans"; src: local("Twemoji"), local("Noto Color Emoji"); unicode-range: ${EMOJI_RANGE}; }`;
+  doc.head.appendChild(st);
+}
+export function removeEmojiFont(doc: Document | null | undefined): void {
+  try { doc?.getElementById(EMOJI_FONT_ID)?.remove(); } catch { /* ignore */ }
 }

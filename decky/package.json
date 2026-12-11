@@ -1,6 +1,6 @@
 {
   "name": "daisywheel",
-  "version": "0.11.2",
+  "version": "0.17.0",
   "description": "Daisywheel replacement for the Steam Deck on-screen keyboard.",
   "type": "module",
   "scripts": {

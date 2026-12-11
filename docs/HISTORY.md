@@ -60,3 +60,20 @@ Claude Code session can continue without the original conversation.
   to see whether the d-pad arrives as DPAD (4-7) or LEFTSTICK (20-23) actions while the keyboard is open.
   Only then test a restart with it on.
 - Right stick: never seen to send anything (analog actions 47/49); hold RB + left stick is the workaround.
+
+## 0.17.0 (12 Dec)
+- Function layer (both triggers): F1-F12, Esc, Ins/Home/PgUp/Del/End/PgDn, Menu (Shift+F10), Tab,
+  Cut/Copy/Paste/Clips/Undo/Redo as icons, arrow keys in the centre; Ctrl/Shift/Alt/Win are held
+  until the next key. Keys go through `SteamClient.Input.ControllerKeyboardSetKeyState` (USB HID codes).
+- Letter order (capture four buttons), separate Letter size, corrections for the word the cursor is in
+  (PC: the watcher reads the text around the caret with UI Automation), messages in the Close label's
+  place, Reset to defaults (hold A 5 s), coloured face-button icons.
+- Holding B: Steam's "Keyboard" action set (controller_base/basicui*.vdf) binds B with a `release`
+  activator, so B arrives only when let go. Switching action set while the keyboard is open kills
+  keyboard input. Fix: change that activator to `Full_Press` (main.py `_repair_steam_b`, at plugin
+  load). Steam checks the SIZE of controller_base files at every start and restores changed ones, so the
+  edit must keep the file size (3 tabs of indentation are dropped). A first attempt that wrote stray
+  backslashes corrupted the file and stopped all input on the Deck. The PC watcher's version
+  (`Repair-SteamB`) is switched off and still changes the size; not yet confirmed working on the Deck.
+- Deck: all other Decky plugins were switched off while testing (old list in
+  ~/homebrew/settings/loader.json.before-daisywheel-only).

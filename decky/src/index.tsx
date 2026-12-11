@@ -8,11 +8,13 @@ import { useEffect, useRef, useState } from "react";
 import { FaKeyboard } from "react-icons/fa";
 import { isAvailable as stickMsgsAvailable } from "./stickMessages";
 import { lastErrors, setErrorSink } from "./errors";
-import { ColourKey, DEFAULTS, FONTS, GameFont, Look, loadSettings, Profile, setSettingsSaver, Settings, updateSettings, useSettings, WORD_SIZE_MAX, WORD_SIZE_MIN } from "./settings";
+import { ColourKey, DEFAULTS, FONTS, GameFont, LETTER_SIZE_MAX, LETTER_SIZE_MIN, Look, loadSettings, Profile, setSettingsSaver, Settings, updateSettings, useSettings, WORD_SIZE_MAX, WORD_SIZE_MIN } from "./settings";
 import { currentGame } from "./currentGame";
 import { setAnalogLog } from "./stickMessages";
 import { setDiagSink } from "./diag";
 import { WheelPreview } from "./wheel/Wheel";
+import { installEmojiFont, removeEmojiFont } from "./wheel/emoji";
+import { findSP } from "@decky/ui";
 import { hookStatus, installHooks, isWheelEnabled, onHookStatus, setWheelEnabled, uninstallHooks } from "./steamHooks";
 
 const getEnabled = callable<[], boolean>("get_enabled");
@@ -27,7 +29,7 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 setSettingsSaver((s) => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveAppearance(s).catch(() => {}); }, 600); });
 
 const PROFILES: { data: Profile; label: string }[] = [
-  { data: "match", label: "Match Steam UI" },
+  { data: "match", label: "Steam Home" },
   { data: "classic", label: "Classic" },
   { data: "custom", label: "Custom" },
 ];
@@ -80,7 +82,8 @@ function FontSection() {
   return (
     <PanelSection title="Words & font">
       <PanelSectionRow>
-        <SliderField label="Word size" description="Suggested words around the flower; the outer ring grows with them" value={st.wordSize} min={WORD_SIZE_MIN} max={WORD_SIZE_MAX} step={1} showValue onChange={(v: number) => updateSettings({ wordSize: v })} />
+        <SliderField label="Text size" description="The suggested words; the outer ring grows with them" value={st.wordSize} min={WORD_SIZE_MIN} max={WORD_SIZE_MAX} step={1} showValue onChange={(v: number) => updateSettings({ wordSize: v })} />
+        <SliderField label="Letter size" description="The letters on the petals" value={st.letterSize} min={LETTER_SIZE_MIN} max={LETTER_SIZE_MAX} step={1} showValue onChange={(v: number) => updateSettings({ letterSize: v })} />
       </PanelSectionRow>
       <PanelSectionRow>
         <DropdownItem label="Font" rgOptions={FONT_OPTIONS} selectedOption={st.font} onChange={(o: any) => updateSettings({ font: o.data })} />
@@ -98,7 +101,7 @@ function FontSection() {
           {own ? (
             <>
               <PanelSectionRow>
-                <SliderField label={`Word size in ${game.name}`} value={own.wordSize ?? st.wordSize} min={WORD_SIZE_MIN} max={WORD_SIZE_MAX} step={1} showValue onChange={(v: number) => setGame({ ...own, wordSize: v })} />
+                <SliderField label={`Text size in ${game.name}`} value={own.wordSize ?? st.wordSize} min={WORD_SIZE_MIN} max={WORD_SIZE_MAX} step={1} showValue onChange={(v: number) => setGame({ ...own, wordSize: v })} />
               </PanelSectionRow>
               <PanelSectionRow>
                 <DropdownItem label={`Font in ${game.name}`} rgOptions={FONT_OPTIONS} selectedOption={own.font ?? st.font} onChange={(o: any) => setGame({ ...own, font: o.data })} />
@@ -158,7 +161,10 @@ function AppearancePanel() {
           <ToggleField label="Show the wheel while this menu is open" description="A preview, so you can see your changes" checked={st.showPreview} onChange={(v) => updateSettings({ showPreview: v })} />
         </PanelSectionRow>
         <PanelSectionRow>
-          <ToggleField label="Show button labels" description="LB/RB above and LT/RT below the flower" checked={st.showHints} onChange={(v) => updateSettings({ showHints: v })} />
+          <ToggleField label="Show button labels" description="LB/RB/LT/RT labels and ⧉ Options in an outer ring" checked={st.showHints} onChange={(v) => updateSettings({ showHints: v })} />
+          <ToggleField label="Monochrome face buttons" description="Grey face buttons instead of the controller's colours" checked={st.monoButtons} onChange={(v) => updateSettings({ monoButtons: v })} />
+          <ToggleField label="Outlined face buttons" description="Face buttons as circular outlines instead of filled circles" checked={st.outlineButtons} onChange={(v) => updateSettings({ outlineButtons: v })} />
+          <ToggleField label="Censor suggestions" description="Never suggest swear words, slurs or explicit words (you can still type them)" checked={st.censor} onChange={(v) => updateSettings({ censor: v })} />
         </PanelSectionRow>
       </PanelSection>
       <FontSection />
@@ -221,11 +227,11 @@ function Panel() {
       ) : null}
       <PanelSectionRow>
         <div style={{ fontSize: 12, lineHeight: 1.45 }}>
-          Left stick or d-pad: pick a petal<br />
-          X / Y / B / A: type that symbol<br />
-          LB: backspace · RB: space<br />
+          Left stick: pick a petal · Hold LT, top-left petal: arrow keys<br />
+          X / Y / B / A: type that symbol (stick centred: Enter / emoji / close / space)<br />
+          LB: backspace · RB: space or suggested word<br />
           Hold LT: numbers · Hold RT: capitals<br />
-          Menu (☰): Enter · View (⧉): close
+          Menu (☰): close · View (⧉): on-screen settings
         </div>
       </PanelSectionRow>
     </PanelSection>
@@ -237,6 +243,7 @@ function Panel() {
 
 export default definePlugin(() => {
   installHooks();
+  try { installEmojiFont(findSP()?.document); } catch { /* ignore */ }
   getEnabled().then((on) => setWheelEnabled(on !== false)).catch(() => {});
   getAppearance().then((s) => loadSettings(s)).catch(() => {});
   return {
@@ -246,6 +253,7 @@ export default definePlugin(() => {
     icon: <FaKeyboard />,
     onDismount() {
       uninstallHooks();
+      try { removeEmojiFont(findSP()?.document); } catch { /* ignore */ }
     },
   };
 });

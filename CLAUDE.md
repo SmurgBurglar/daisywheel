@@ -29,6 +29,7 @@ docs/HISTORY.md (what was built, what broke, and the current status / next test)
 ## Open items
 - Right-stick word picking: analog messages (actions 47/49) don't seem to arrive;
   hold RB + left stick works instead.
-- On the Deck the d-pad may arrive as left-stick actions while the keyboard is open;
-  the wheel logs the first raw input messages ("input message: ...") to check.
+- On the Deck the d-pad arrives as left-stick actions (20-23) while the keyboard is open:
+  confirmed 11 Dec with a probe (no DPAD 4-7 messages, navigator.getGamepads() sees no pads).
+  Steam's own action->button map only has LEFTSTICK -> DIR_*. Arrow keys are on the LT layer instead.
 - Desktop (outside Big Picture) uses its own see-through window (`floatWindow.ts`); untested.

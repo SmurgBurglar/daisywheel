@@ -30,13 +30,10 @@ export function isAvailable(): boolean {
  * Subscribe while a component is mounted. Calls onChange with the set of held
  * directions whenever it changes. Returns an unsubscribe function.
  */
-let rawLogged = 0;
 export function subscribeDirections(onChange: (held: Set<Dir>) => void, onDpad?: (dir: Dir, pressed: boolean) => void): () => void {
   // The left stick picks petals; the d-pad is reported separately (arrow keys).
   const stick = new Set<Dir>();
-  const handler = (idx: number, action: number, pressed: boolean, x?: number, y?: number) => {
-    // Note the first messages, to see how this Steam reports the d-pad vs the stick.
-    if (rawLogged < 80) { rawLogged++; analogLog?.(`input message: action=${action} pressed=${pressed} x=${x} y=${y} idx=${idx}`); }
+  const handler = (_idx: number, action: number, pressed: boolean) => {
     const dir = ACTION_TO_DIR[action];
     if (!dir) return;
     if (action < 20) { onDpad?.(dir, !!pressed); return; }
@@ -109,6 +106,50 @@ export function subscribeRightStick(onDir: (deg: number | null) => void): () => 
     try { reg?.unregister?.(); } catch { /* ignore */ }
     try { (window as any).SteamClient?.Input?.EnableControllerAnalogInputMessages?.(false); } catch { /* ignore */ }
   };
+}
+
+/** Wheel open or not, for the input probe's log lines. */
+let wheelOpen = false;
+export function setWheelOpen(open: boolean): void { wheelOpen = open; }
+
+/** Pressed buttons and moved axes of every gamepad the browser can see (read-only Web API). */
+function gamepadSnapshot(): string {
+  try {
+    const pads = (navigator as any).getGamepads?.();
+    if (!pads) return "no getGamepads";
+    const out: string[] = [];
+    for (const p of Array.from(pads as ArrayLike<any>)) {
+      if (!p) continue;
+      const btns = Array.from(p.buttons as ArrayLike<any>).map((b: any, i: number) => (b?.pressed ? i : -1)).filter((i) => i >= 0);
+      const axes = Array.from(p.axes as ArrayLike<number>).map((a) => Math.round(a * 100) / 100);
+      out.push(`#${p.index} "${String(p.id).slice(0, 40)}" ${p.mapping || "-"} btns=[${btns}] axes=[${axes}]`);
+    }
+    return out.length ? out.join(" | ") : "no pads";
+  } catch (e) { return `getGamepads error ${e}`; }
+}
+
+/**
+ * Diagnostic: for a while after the plugin loads, log every controller message
+ * with all its arguments plus what the browser's gamepad API sees, keyboard open
+ * or not. Used to find a way to tell the d-pad from the left stick on the Deck
+ * (Steam's UI reports both as LEFTSTICK actions 20-23). Only listens.
+ */
+export function startInputProbe(ms: number, maxLines: number): void {
+  if (!isAvailable()) { analogLog?.("probe: no controller messages"); return; }
+  let n = 0;
+  const t0 = Date.now();
+  let reg: any = null;
+  const stop = () => { try { reg?.unregister?.(); } catch { /* ignore */ } reg = null; };
+  try {
+    reg = (window as any).SteamClient.Input.RegisterForControllerInputMessages((...args: any[]) => {
+      if (n >= maxLines || Date.now() - t0 > ms) { stop(); return; }
+      n++;
+      let a = "";
+      try { a = JSON.stringify(args); } catch { a = String(args); }
+      analogLog?.(`probe ${wheelOpen ? "KB-OPEN" : "kb-closed"} args=${a.slice(0, 160)} gamepads: ${gamepadSnapshot()}`);
+    });
+    analogLog?.(`probe started (${Math.round(ms / 60000)} min): ${gamepadSnapshot()}`);
+  } catch (e) { analogLog?.(`probe failed ${e}`); }
 }
 
 /** Where to note the first analog messages seen (helps find out how Steam reports the right stick). */

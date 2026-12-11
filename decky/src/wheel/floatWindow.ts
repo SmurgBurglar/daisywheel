@@ -20,11 +20,13 @@ const FLAGS = F.NoTaskbarIcon | F.Composited | F.NotFocusable | F.AlwaysOnTop | 
 export interface Rect { left: number; top: number; width: number; height: number }
 
 /** Opens the see-through window (or returns null if Steam/CEF won't). */
-export function openFloat(owner: Window, r: Rect): Window | null {
+export function openFloat(_owner: Window, r: Rect): Window | null {
   try {
     const url = `about:blank?createflags=${FLAGS}`;
     const feats = `width=${r.width},height=${r.height},left=${r.left},top=${r.top},resizeable,status=0,toolbar=0,menubar=0,location=0`;
-    const w = owner.open(url, "DaisywheelFloat", feats);
+    // Opened from Steam's main context (where this code runs): Steam blocks
+    // window.open from its keyboard window (it returns null there).
+    const w = window.open(url, "DaisywheelFloat", feats);
     if (!w) return null;
     const d = w.document;
     d.open();

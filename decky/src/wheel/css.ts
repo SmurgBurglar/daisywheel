@@ -8,7 +8,9 @@ export const DAISYWHEEL_CSS: string = "#daisywheel-js {\n  position: fixed;\n  t
 
 /** Port of SetupFlowerStyles.js: absolute position + rotation for each petal. */
 export function flowerCss(numOfPetals: number): string {
-  const radius = 208, petal = 160, w = 640, h = 640;
+  // Petals sit closer in than the original (208) so a selected petal, which
+  // grows, stays inside the flower instead of running under the word ring.
+  const radius = 190, petal = 160, w = 640, h = 640;
   const step = (2 * Math.PI) / numOfPetals;
   let angle = 2 * -step; // first petal at the top (north)
   let css = "";
@@ -35,7 +37,9 @@ export const STEAM_OVERRIDES = `
 #daisywheel-js .dw-shoulder { font-size: 22px; font-weight: bold; fill: currentColor; paint-order: stroke; stroke: rgba(0,0,0,0.55); stroke-width: 3px; stroke-linejoin: round; }
 #daisywheel-js #daisywheel-words { position: absolute; left: -46px; top: -46px; overflow: visible; pointer-events: none; z-index: 3; }
 #daisywheel-js .dw-word { font-size: 19px; font-weight: 600; fill: currentColor; opacity: 0.7; }
+#daisywheel-js .dw-word.hold { opacity: 0.45; }
 #daisywheel-js .dw-word.chosen { opacity: 1; font-weight: 800; font-size: 21px; fill: var(--dw-word-chosen, #ffffff); }
+#daisywheel-js .dw-big-chip { font-size: 26px; font-weight: normal; opacity: 0.9; }
 #daisywheel-js .dw-shoulder-chip { font-size: 17px; opacity: 0.75; letter-spacing: 0.08em; }
 #daisywheel-js .dw-predict { display: inline-flex; align-items: center; gap: 2px; font-size: 26px; }
 #daisywheel-js .dw-predict-typed { opacity: 0.65; }
@@ -46,6 +50,12 @@ export const STEAM_OVERRIDES = `
 #daisywheel-js #daisywheel-centre { position: absolute; left: 232px; top: 232px; width: 176px; height: 176px; border-radius: 50%; background-color: #223846; transition: transform 200ms linear; z-index: 2; }
 #daisywheel-js #daisywheel-centre.selected { background-color: #3A596B; transform: scale(1.1); }
 #daisywheel-js #daisywheel-centre .buttons { position: absolute; left: 16px; top: 16px; width: 144px; height: 144px; }
+#daisywheel-js .petal-container .button { font-size: var(--dw-letter-size, 22px); display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+/* Centred with flex so a letter or emoji bigger than its button spills out evenly on both sides. */
+#daisywheel-js .petal-container .button.dw-long { font-size: calc(var(--dw-letter-size, 22px) * 0.62); letter-spacing: -0.02em; }
+#daisywheel-js .petal-container .button.dw-icon { display: flex; align-items: center; justify-content: center; }
+#daisywheel-js .petal-container .button.dw-icon svg { width: 58%; height: 58%; filter: drop-shadow(0 0 1px #000); }
+#daisywheel-js .petal-container .button.dw-latched { box-shadow: inset 0 0 0 3px #1a9fff, 0 0 8px #1a9fff; }
 #daisywheel-js #daisywheel-centre .centre-icon { display: flex; align-items: center; justify-content: center; color: #fff; }
 #daisywheel-js #daisywheel-centre .centre-icon svg { width: 26px; height: 26px; }
 #daisywheel-js #daisywheel-input-container { padding-top: 8px; padding-bottom: 4px; }
@@ -53,5 +63,9 @@ export const STEAM_OVERRIDES = `
 #daisywheel-js .petal-icon { position: absolute; left: 40px; top: 40px; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 40px; }
 #daisywheel-js .petal-icon svg { width: 56px; height: 56px; fill: currentColor; }
 #daisywheel-js .selected .petal-icon { color: #fff; filter: drop-shadow(0 0 6px rgba(0,0,0,0.5)); }
-#daisywheel-js.emoji-mode .petal-container .button { font-size: 24px; }
+#daisywheel-js.emoji-mode .petal-container .button { font-size: calc(var(--dw-letter-size, 22px) * 24 / 22); line-height: 1; } /* follows Letter size */
+#daisywheel-js .dw-emoji { font-family: "Twemoji", "Noto Color Emoji", "Segoe UI Emoji", "Apple Color Emoji", sans-serif; text-shadow: none; }
+#daisywheel-js .dw-tone-petal { font-size: 52px; line-height: 1; }
+/* Emoji in colour: Steam's own emoji font (Twemoji) first, as its keyboard does. */
+#daisywheel-js.emoji-mode .petal-container .button { font-family: "Twemoji", "Noto Color Emoji", "Segoe UI Emoji", "Apple Color Emoji", "Motiva Sans", sans-serif; text-shadow: none; }
 `;

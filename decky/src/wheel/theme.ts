@@ -1,20 +1,31 @@
 /**
  * theme.ts — the wheel's colours.
  *  - "classic": the original DaisywheelJS colours.
- *  - "match":   taken from Steam's UI theme: the colour variables Steam's
- *               interface is styled with (--gpSystem…Grey, --gpColor-…),
- *               which CSS Loader themes on the Deck change too. Keyboard skins
- *               are ignored on purpose.
+ *  - "match":   the colours of the Deck's Home screen (near-black panels,
+ *               grey highlights), the same on every screen; Steam's button
+ *               colour variables are used if a theme defines them, and a CSS
+ *               Loader theme's accent colours (Outrun, Phantom) tint and
+ *               outline the highlighted petal and word. Keyboard
+ *               skins are ignored on purpose.
  *  - "custom":  the user's colours on top of the matched ones.
  */
 import { ColourKey, Settings } from "../settings";
+import { PadKind, PS_COLOURS } from "./pad";
 
-export type Palette = Record<ColourKey | "inner" | "centre" | "centreSel" | "pressed" | "chip", string>;
+export type Palette = Record<ColourKey | "inner" | "centre" | "centreSel" | "pressed" | "chip" | "band" | "wordSel" | "accent" | "accent2" | "labelRing" | "word", string>;
 
 export const CLASSIC: Palette = {
   ring: "#15232d", flower: "#1d303e", inner: "#223846", petal: "#223846", selected: "#3a596b",
   centre: "#223846", centreSel: "#3a596b", text: "#ffffff", pressed: "#555555", chip: "#1d303e",
+  band: "#192a36", wordSel: "#bd8f1a", accent: "", accent2: "", labelRing: "#0c1319", word: "",
   x: "#19417f", y: "#bd8f1a", b: "#a01b10", a: "#5e8d00",
+};
+
+/** The Deck's Home screen look: near-black, dark grey panels, lighter grey focus. */
+export const HOME: Partial<Palette> = {
+  ring: "#0b0d10", flower: "#1d2026", band: "#14161b", petal: "#2a2e36", inner: "#2a2e36",
+  centre: "#2a2e36", selected: "#454b56", centreSel: "#454b56", pressed: "#1a9fff",
+  text: "#ffffff", chip: "#1d2026",
 };
 
 // ---- colour helpers
@@ -37,89 +48,112 @@ function mix(a: string, b: string, t: number): string {
 }
 const solid = (c: string | undefined) => { const p = c ? parse(c) : null; return p && p[3] > 0.05 ? hex(p) : null; };
 
-/** A CSS colour blended over `under` (for semi-transparent colours), as hex. */
-function over(c: string, under: string): string | null {
-  const x = parse(c), u = parse(under);
-  if (!x || x[3] < 0.05) return null;
-  if (!u || x[3] >= 0.99) return hex(x);
-  const t = x[3];
-  return hex([u[0] + (x[0] - u[0]) * t, u[1] + (x[1] - u[1]) * t, u[2] + (x[2] - u[2]) * t, 1]);
-}
-
 function cssVar(doc: Document, name: string): string | null {
   try { return doc.defaultView!.getComputedStyle(doc.documentElement).getPropertyValue(name).trim() || null; } catch { return null; }
 }
 
-/** Background colour actually showing at a point of the page (walks up to the first solid one). */
-function backgroundAt(doc: Document, x: number, y: number): string | null {
-  const win = doc.defaultView!;
-  let el: Element | null = doc.elementFromPoint(x, y);
-  for (; el; el = el.parentElement) {
-    if ((el as HTMLElement).id === "daisywheel-js" || el.closest?.("#daisywheel-js")) continue;
-    const c = parse(win.getComputedStyle(el).backgroundColor);
-    if (c && c[3] > 0.5) return hex(c);
-  }
-  return null;
-}
-
 /**
- * Colours of the Steam UI as it is currently themed (including CSS Loader
- * themes), read from the main Steam window: the page background and text
- * colour actually showing, plus Steam's gamepad-UI colour variables where
- * they exist. Keyboard skins are deliberately not used.
+ * The "match" colours: the Deck's Home screen look on every screen (the page
+ * behind the keyboard isn't sampled any more, since it differs per screen),
+ * plus Steam's controller-button colour variables if a theme defines them.
  */
 export function measureSteamTheme(fallbackDoc: Document | null | undefined): Partial<Palette> | null {
   let doc: Document | null | undefined = null;
   try { doc = (window as any).DFL?.findSP?.()?.document; } catch { /* ignore */ }
   doc = doc ?? fallbackDoc;
-  if (!doc?.defaultView) return null;
-  const win = doc.defaultView;
-  const out: Partial<Palette> = {};
-  // Page background: sample a few points away from the centre (where the wheel is).
-  const w = win.innerWidth, h = win.innerHeight;
-  const samples = [[0.06, 0.5], [0.94, 0.5], [0.5, 0.95], [0.06, 0.95]]
-    .map(([fx, fy]) => { try { return backgroundAt(doc!, w * fx, h * fy); } catch { return null; } })
-    .filter((c): c is string => !!c);
-  let bg: string | null = samples[0] ?? null;
-  if (!bg) { try { bg = solid(win.getComputedStyle(doc.body).backgroundColor); } catch { /* ignore */ } }
-  const varBg = cssVar(doc, "--gpBackground-DarkMedium");
-  if (bg) {
-    const petal = (varBg && over(varBg, bg)) || mix(bg, "#ffffff", 0.08);
-    const sel = mix(petal, "#ffffff", 0.2);
-    Object.assign(out, {
-      ring: mix(bg, "#000000", 0.35), flower: bg, chip: bg,
-      petal, inner: petal, centre: petal, selected: sel, centreSel: sel, pressed: mix(sel, "#000000", 0.35),
-    });
-  }
-  try { const t = solid(win.getComputedStyle(doc.body).color); if (t) out.text = t; } catch { /* ignore */ }
-  // Steam's controller-button colours, if the UI defines them.
+  const out: Partial<Palette> = { ...HOME };
+  if (!doc?.defaultView) return out;
   const blue = cssVar(doc, "--gpColor-Blue"), yellow = cssVar(doc, "--gpColor-Yellow");
   const red = cssVar(doc, "--gpColor-Red"), green = cssVar(doc, "--gpColor-Green");
   if (blue && solid(blue)) out.x = solid(blue)!;
   if (yellow && solid(yellow)) out.y = solid(yellow)!;
   if (red && solid(red)) out.b = solid(red)!;
   if (green && solid(green)) out.a = solid(green)!;
-  return Object.keys(out).length ? out : null;
+  // Accent colours of CSS Loader themes that publish them as variables
+  // (Outrun: --custom-sp-color / --custom-sp-color2; Phantom: --phantom-color).
+  const accent = [cssVar(doc, "--custom-sp-color"), cssVar(doc, "--phantom-color")].map((v) => (v ? solid(v) : null)).find(Boolean);
+  const accent2 = cssVar(doc, "--custom-sp-color2");
+  if (accent) out.accent = accent;
+  if (accent && accent2 && solid(accent2)) out.accent2 = solid(accent2)!;
+  return out;
 }
 
-export function paletteFor(s: Settings, measured: Partial<Palette> | null): Palette {
-  if (s.profile === "classic") return CLASSIC;
-  const base: Palette = { ...CLASSIC, ...(measured ?? {}) };
-  if (s.profile === "custom") {
+/**
+ * The colours in use. Classic is fixed. Otherwise: Steam Home, then a CSS
+ * Loader theme's accent (Steam Home only), then any colours you picked
+ * (Custom in the Decky menu, or the X colour page on the wheel).
+ */
+export function paletteFor(s: Settings, measured: Partial<Palette> | null, pad: PadKind = "xbox"): Palette {
+  const p: Palette = s.profile === "classic" ? { ...CLASSIC } : { ...CLASSIC, ...(measured ?? {}) };
+  p.wordSel = p.y; // highlighted word: the Y colour unless a theme or you choose
+  // A PlayStation controller: its button colours (x / y / b / a are the left / top / right / bottom buttons).
+  if (pad === "playstation") { p.x = PS_COLOURS.left; p.y = PS_COLOURS.top; p.b = PS_COLOURS.right; p.a = PS_COLOURS.bottom; }
+  if (s.profile === "match" && p.accent) {
+    // A theme's accent: highlighted petal tinted and glowing in it, highlighted
+    // word in it, pressed button in its second colour.
+    p.selected = p.centreSel = mix(p.petal, p.accent, 0.3);
+    p.wordSel = p.accent;
+    p.pressed = p.accent2 || p.accent;
+  } else if (s.profile !== "match") p.accent = p.accent2 = "";
+  if (s.profile !== "classic") {
     const c = s.colours;
-    const out = { ...base, ...Object.fromEntries(Object.entries(c).filter(([, v]) => !!v)) } as Palette;
-    if (c.petal) { out.inner = c.petal; out.centre = c.petal; }
-    if (c.selected) { out.centreSel = c.selected; out.pressed = mix(c.selected, "#000000", 0.35); }
-    if (c.flower) out.chip = c.flower;
-    return out;
+    if (c.ring) p.ring = c.ring;
+    if (c.flower) p.flower = p.chip = c.flower;
+    if (c.petal) p.petal = p.inner = p.centre = c.petal;
+    if (c.selected) { p.selected = p.centreSel = c.selected; if (!c.pressed && !p.accent) p.pressed = mix(c.selected, "#000000", 0.35); }
+    if (c.text) p.text = c.text;
+    if (c.x) p.x = c.x;
+    if (c.y) { p.y = c.y; if (!p.accent) p.wordSel = c.y; }
+    if (c.b) p.b = c.b;
+    if (c.a) p.a = c.a;
+    if (c.flower || c.ring) p.band = mix(p.flower, p.ring, 0.5);
+    if (c.band) p.band = c.band;
+    if (c.word) p.wordSel = c.word;
+    if (c.pressed) p.pressed = c.pressed;
   }
-  return base;
+  p.labelRing = s.profile !== "classic" && s.colours.labelRing ? s.colours.labelRing : mix(p.ring, "#000000", 0.45);
+  if (!s.monoButtons) return p;
+  // Monochrome A/B/X/Y: one grey, a step lighter than the selected petal.
+  const g = mix(p.selected, p.text, 0.25);
+  return { ...p, x: g, y: g, b: g, a: g };
+}
+
+/** Every colour the active CSS Loader themes use, as #rrggbb (see-through ones made solid), sorted by hue. */
+export function themeColours(fallbackDoc: Document | null | undefined): string[] {
+  let doc: Document | null | undefined = null;
+  try { doc = (window as any).DFL?.findSP?.()?.document; } catch { /* ignore */ }
+  doc = doc ?? fallbackDoc;
+  if (!doc) return [];
+  const re = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g;
+  const canvas = doc.createElement("canvas").getContext("2d");
+  const seen = new Set<string>();
+  // CSS Loader adds each theme as a <style> whose id is a UUID.
+  doc.querySelectorAll("style").forEach((el) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(el.id)) return;
+    for (const m of el.textContent?.match(re) ?? []) {
+      if (!canvas) break;
+      canvas.fillStyle = "#000000";
+      canvas.fillStyle = m;
+      const v = String(canvas.fillStyle);
+      const p = parse(v);
+      if (p && p[3] >= 0.15) seen.add(hex(p));
+    }
+  });
+  const hue = (h: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    if (d < 0.08) return 1000 + (r + g + b); // greys last, dark to light
+    const H = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return ((H * 60) + 360) % 360;
+  };
+  return [...seen].sort((a, b) => hue(a) - hue(b));
 }
 
 /** CSS that applies a palette (loaded after the original stylesheet). */
-export function paletteCss(p: Palette): string {
-  return `
-#daisywheel-js { color: ${p.text}; --dw-word-chosen: ${p.y}; }
+export function paletteCss(p: Palette, outline = false): string {
+  return (outline ? outlineCss(p) : "") + (p.accent ? accentCss(p) : "") + `
+#daisywheel-js { color: ${p.text}; --dw-word-chosen: ${p.wordSel}; --dw-word-band: ${p.band}; --dw-label-ring: ${p.labelRing};
+  --dw-face-left: ${p.x}; --dw-face-top: ${p.y}; --dw-face-right: ${p.b}; --dw-face-bottom: ${p.a}; }
 #daisywheel-js #daisywheel-modal-overlay { background: transparent; }
 #daisywheel-js #daisywheel-modal-overlay:before { display: none; }
 #daisywheel-js #daisywheel-flower { border-color: ${p.ring}; background: ${p.flower}; }
@@ -135,5 +169,19 @@ export function paletteCss(p: Palette): string {
 #daisywheel-js .selected .button-bottom { background: ${p.a}; }
 #daisywheel-js .selected .button.pressed { background: ${p.pressed}; }
 #daisywheel-js .control-ui-icon:before { background: ${p.chip}; color: ${p.text}; }
+`;
+}
+
+/** A/B/X/Y as circular outlines: a ring in the button colour, see-through inside (filled while pressed). */
+function outlineCss(p: Palette): string {
+  const ring = (cls: string, c: string) =>
+    `#daisywheel-js .selected .${cls}:not(.pressed) { background: transparent !important; box-shadow: inset 0 0 0 3px ${c}; }\n`;
+  return ring("button-left", p.x) + ring("button-top", p.y) + ring("button-right", p.b) + ring("button-bottom", p.a);
+}
+
+/** A theme accent: a glow and an edge in it around the highlighted petal and centre. */
+function accentCss(p: Palette): string {
+  return `#daisywheel-js .petal-container.selected .petal, #daisywheel-js #daisywheel-centre.selected {
+  box-shadow: 0 0 0 2px ${p.accent}, 0 0 16px ${p.accent}; }
 `;
 }

@@ -23,15 +23,16 @@ Steam's keyboard immediately.
 | Input | Action |
 |---|---|
 | Left stick | Pick a petal (8 directions) |
-| D-pad | Arrow keys: moves the text cursor (hold to repeat) |
-| RB | Up to 8 suggested words appear around the ring (the next word, or the rest of the one you are typing). Tap RB for the top one; hold RB and point the left stick (or the right stick) at another, then let go to type it |
+| Y in the emoji menu (stick centred) | Categories > Most used > Recently used > Skin tone. On Skin tone, point at a tone and press any face button |
+| Hold LT, top-left petal | Arrow keys: X ←, Y ↑, B →, A ↓ (hold to repeat). On the Deck the d-pad arrives as the left stick, so it picks petals |
+| RB | Up to 16 suggested words in two rows around the ring: the inner row for a tap, the outer row for a hold. The word in the direction you point is highlighted; with the stick centred no word is, and RB types a space. Tap RB to type the inner-row word; hold RB for half a second to move to the outer-row word, then let go. With no suggestions, RB types a space when let go |
 | X / Y / B / A | Type the left / top / right / bottom symbol on that petal |
-| LB | Backspace |
-| RB | Space |
+| LB | Backspace. While RB is held: delete the whole word before the cursor (hold to repeat); RB then types nothing when let go |
 | Hold LT | Numbers & symbols |
 | Hold RT | Capitals |
-| Menu (☰) | Enter |
-| View (⧉) | Close the keyboard |
+| Menu (☰) | Close the keyboard (Enter is X, or the centre) |
+| View (⧉) | On-screen settings (size, position, transparency; Y for the rest). Select or B closes them |
+| B (stick centred) | Close the keyboard |
 
 ## Install
 
@@ -56,7 +57,7 @@ The plugin's panel in Quick Access → Decky shows whether it has hooked the key
   line shows whether those messages are available.
 - Do NOT use Steam's internal controller "state feed" (useControllerAxesFeed):
   it puts the controller into calibration mode and blocks all input (v0.1.4).
-- B types a symbol, so it doesn't close the keyboard. Use View (⧉) to close.
+- B types a symbol while a petal is selected; with the stick centred it closes the keyboard.
 
 ## Rebuild
 

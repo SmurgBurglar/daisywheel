@@ -6,7 +6,9 @@
 import { useEffect, useState } from "react";
 
 export type Profile = "match" | "classic" | "custom";
-export type ColourKey = "ring" | "flower" | "petal" | "selected" | "text" | "x" | "y" | "b" | "a";
+export type ColourKey =
+  | "ring" | "flower" | "petal" | "selected" | "text" | "x" | "y" | "b" | "a"
+  | "band" | "labelRing" | "word" | "pressed";
 
 /** Size, position and transparency for one state (in use, or idle). */
 export interface Look {
@@ -24,29 +26,50 @@ export interface Settings {
   idleAfter: number;                             // seconds without input before going idle
   idle: Look;                                    // while idle
   showHints: boolean;                            // LB/RB/LT/RT labels around the flower
+  monoButtons: boolean;
+  outlineButtons: boolean;
+  /** Where each petal's 1st, 2nd, 3rd and 4th key go: screen positions (top / left / right / bottom). */
+  keyOrder: KeyPos[];
+  censor: boolean;                               // never suggest swear words, slurs or explicit words                       // A/B/X/Y circles as outlines instead of filled                          // A/B/X/Y circles in grey instead of green/red/blue/yellow
   desktopFloat: boolean;                         // outside Big Picture: draw in a see-through window
   showPreview: boolean;                          // show the wheel while the plugin menu is open
   wordSize: number;                              // px, suggested words around the ring (the ring grows with it)
+  letterSize: number;                            // px, the letters on the petals
   font: FontKey;                                 // typeface for everything on the wheel
   perGame: Record<string, GameFont>;             // per-game font overrides, by Steam app id
+  skinTone: number;                              // emoji skin tone: 0 default (Steam's own choice per emoji), 1 light .. 5 dark
+  recentColours: string[];                       // colour selector: last colours used, newest first
+  favColours: string[];                          // colour selector: favourites
 }
 
 /** Font settings that can differ per game. */
 export interface GameFont { name?: string; wordSize?: number; font?: FontKey }
 
-export type FontKey = "steam" | "arial" | "verdana" | "tahoma" | "trebuchet" | "georgia" | "courier" | "comic" | "impact";
+export type FontKey =
+  | "steam" | "noto" | "dejavu" | "cantarell" | "adwaita" | "serif" | "dejavuserif" | "hack" | "robotomono";
+/**
+ * Typefaces. Each one is installed on the Steam Deck (SteamOS) or loaded by
+ * Steam itself, so every choice really looks different there; the names after
+ * it are look-alikes for Windows.
+ */
 export const FONTS: { key: FontKey; label: string; css: string }[] = [
   { key: "steam", label: "Steam (Motiva Sans)", css: '"Motiva Sans", "Montserrat", Arial, sans-serif' },
-  { key: "arial", label: "Arial", css: 'Arial, "Liberation Sans", sans-serif' },
-  { key: "verdana", label: "Verdana", css: 'Verdana, "DejaVu Sans", sans-serif' },
-  { key: "tahoma", label: "Tahoma", css: 'Tahoma, "DejaVu Sans", sans-serif' },
-  { key: "trebuchet", label: "Trebuchet", css: '"Trebuchet MS", "DejaVu Sans", sans-serif' },
-  { key: "georgia", label: "Georgia (serif)", css: 'Georgia, "DejaVu Serif", serif' },
-  { key: "courier", label: "Courier (monospace)", css: '"Courier New", "DejaVu Sans Mono", monospace' },
-  { key: "comic", label: "Comic Sans", css: '"Comic Sans MS", "Comic Neue", cursive' },
-  { key: "impact", label: "Impact", css: 'Impact, "Anton", sans-serif' },
+  { key: "noto", label: "Noto Sans", css: '"Noto Sans", "Segoe UI", sans-serif' },
+  { key: "dejavu", label: "DejaVu Sans (wide)", css: '"DejaVu Sans", Verdana, sans-serif' },
+  { key: "cantarell", label: "Cantarell (rounded)", css: 'Cantarell, "Trebuchet MS", sans-serif' },
+  { key: "adwaita", label: "Adwaita Sans", css: '"Adwaita Sans", Arial, sans-serif' },
+  { key: "serif", label: "Noto Serif", css: '"Noto Serif", Georgia, serif' },
+  { key: "dejavuserif", label: "DejaVu Serif", css: '"DejaVu Serif", "Times New Roman", serif' },
+  { key: "hack", label: "Hack (monospace)", css: 'Hack, "DejaVu Sans Mono", Consolas, monospace' },
+  { key: "robotomono", label: "Roboto Mono (monospace)", css: '"Roboto-Mono", "Roboto Mono", "Courier New", monospace' },
 ];
+/** Fonts from older versions (not installed on the Deck) -> the nearest one that is. */
+const OLD_FONTS: Record<string, FontKey> = {
+  arial: "adwaita", verdana: "dejavu", tahoma: "dejavu", trebuchet: "cantarell",
+  georgia: "serif", courier: "hack", comic: "cantarell", impact: "noto",
+};
 export const WORD_SIZE_MIN = 12, WORD_SIZE_MAX = 40;
+export const LETTER_SIZE_MIN = 14, LETTER_SIZE_MAX = 38;
 
 /** The font settings in effect for a game (its own, else the general ones). */
 export function fontFor(s: Settings, appid: string | null): { wordSize: number; font: FontKey } {
@@ -55,21 +78,40 @@ export function fontFor(s: Settings, appid: string | null): { wordSize: number; 
 }
 export function fontCss(key: FontKey): string { return (FONTS.find((f) => f.key === key) ?? FONTS[0]).css; }
 const clampSize = (n: unknown, d: number) => (typeof n === "number" && isFinite(n) ? Math.max(WORD_SIZE_MIN, Math.min(WORD_SIZE_MAX, Math.round(n))) : d);
-const fontKey = (f: unknown, d: FontKey): FontKey => (FONTS.some((x) => x.key === f) ? (f as FontKey) : d);
+const fontKey = (f: unknown, d: FontKey): FontKey =>
+  FONTS.some((x) => x.key === f) ? (f as FontKey) : typeof f === "string" && OLD_FONTS[f] ? OLD_FONTS[f] : d;
 
 export const DEFAULT_LOOK: Look = { size: 100, posX: 0, posY: 0, opacity: 100 };
+export type KeyPos = "top" | "left" | "right" | "bottom";
+const KEY_POSITIONS: KeyPos[] = ["top", "left", "right", "bottom"];
+/** A key order: all four positions, each once; anything else is the default. */
+function keyOrderOf(v: unknown): KeyPos[] {
+  return Array.isArray(v) && v.length === 4 && KEY_POSITIONS.every((p) => v.includes(p)) ? [...v] as KeyPos[] : [...KEY_POSITIONS];
+}
+
 export const DEFAULTS: Settings = {
   profile: "match", colours: {},
   active: { ...DEFAULT_LOOK },
   idleEnabled: true, idleAfter: 3,
   idle: { size: 60, posX: 0, posY: 100, opacity: 40 },
   showHints: true,
+  monoButtons: false,
+  outlineButtons: false,
+  keyOrder: ["top", "left", "right", "bottom"],
+  censor: true,
   desktopFloat: true,
   showPreview: true,
   wordSize: 19,
+  letterSize: 22,
   font: "steam",
   perGame: {},
+  skinTone: 0,
+  recentColours: [],
+  favColours: [],
 };
+export const COLOUR_LIST_MAX = 12;
+const hexList = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)).map((c: string) => c.toLowerCase()))].slice(0, COLOUR_LIST_MAX) : [];
 
 /** Accepts current and older settings (older ones had size/posX/... at the top level). */
 export function normalise(s: any): Settings {
@@ -85,10 +127,20 @@ export function normalise(s: any): Settings {
     idleAfter: typeof src.idleAfter === "number" ? src.idleAfter : DEFAULTS.idleAfter,
     idle: { ...DEFAULTS.idle, ...(src.idle ?? {}) },
     showHints: typeof src.showHints === "boolean" ? src.showHints : DEFAULTS.showHints,
+    monoButtons: typeof src.monoButtons === "boolean" ? src.monoButtons : DEFAULTS.monoButtons,
+    outlineButtons: typeof src.outlineButtons === "boolean" ? src.outlineButtons : DEFAULTS.outlineButtons,
+    keyOrder: keyOrderOf(src.keyOrder),
+    censor: typeof src.censor === "boolean" ? src.censor : DEFAULTS.censor,
     desktopFloat: typeof src.desktopFloat === "boolean" ? src.desktopFloat : DEFAULTS.desktopFloat,
     showPreview: typeof src.showPreview === "boolean" ? src.showPreview : DEFAULTS.showPreview,
     wordSize: clampSize(src.wordSize, DEFAULTS.wordSize),
+    letterSize: typeof src.letterSize === "number" && isFinite(src.letterSize) ? Math.max(LETTER_SIZE_MIN, Math.min(LETTER_SIZE_MAX, Math.round(src.letterSize)))
+      // Before letter size had its own setting it followed the text size: keep that size.
+      : Math.max(LETTER_SIZE_MIN, Math.min(LETTER_SIZE_MAX, Math.round((22 * clampSize(src.wordSize, DEFAULTS.wordSize)) / 19))),
     font: fontKey(src.font, DEFAULTS.font),
+    skinTone: typeof src.skinTone === "number" && src.skinTone >= 0 && src.skinTone <= 5 ? Math.round(src.skinTone) : DEFAULTS.skinTone,
+    recentColours: hexList(src.recentColours),
+    favColours: hexList(src.favColours),
     perGame: Object.fromEntries(Object.entries(src.perGame && typeof src.perGame === "object" ? src.perGame : {}).map(([id, g]: [string, any]) => [
       String(id),
       {
