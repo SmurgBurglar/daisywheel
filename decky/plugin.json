@@ -1,0 +1,11 @@
+{
+  "name": "Daisywheel",
+  "author": "custom",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["keyboard"],
+    "description": "Replaces Steam's on-screen keyboard with the classic Big Picture daisywheel.",
+    "image": ""
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "profile": "match",
+  "colours": {},
+  "showHints": true,
+  "wordSize": 19,
+  "font": "steam",
+  "perGame": {},
+  "desktopFloat": true,
+  "active": { "size": 100, "posX": 0, "posY": 0, "opacity": 100 },
+  "idleEnabled": true,
+  "idleAfter": 3,
+  "idle": { "size": 60, "posX": 0, "posY": 100, "opacity": 40 }
+}

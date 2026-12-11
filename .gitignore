@@ -1,0 +1,10 @@
+node_modules/
+decky/dist/
+decky/dist-pc/
+decky/*.zip
+windows/daisywheel-watcher.log*
+windows/autostart-backup.txt
+deck-remote/deck-out.txt
+*.png
+.DS_Store
+Thumbs.db
