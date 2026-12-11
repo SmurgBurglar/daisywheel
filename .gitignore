@@ -8,3 +8,7 @@ deck-remote/deck-out.txt
 *.png
 .DS_Store
 Thumbs.db
+
+# README picture page build output (decky/render-readme.sh)
+decky/render/render.js
+!docs/images/*.png

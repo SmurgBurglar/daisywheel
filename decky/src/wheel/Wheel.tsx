@@ -1421,3 +1421,6 @@ export function WheelPreview({ which = "active" }: { which?: "active" | "idle" }
     doc.body,
   );
 }
+
+/** Internals for drawing the README pictures (docs/render.tsx); not used by the plugin. */
+export const RENDER_PARTS = { SYMBOL_SETS, orderKeys, centreArrows, centreEmoji, centreMain, onRing, NUM_PETALS, CONTROLS_WORDS, CONTROLS_EMOJI, CONTROLS_CONFIG };

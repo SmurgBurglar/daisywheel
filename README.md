@@ -7,6 +7,20 @@ A recreation of the original Steam big picture mode keyboard that Valve left beh
 A daisywheel on-screen keyboard that replaces Steam's controller keyboard
 (Steam + X) , for the Steam Deck (Decky plugin), Linux and Windows.
 
+<p align="center">
+  <img src="docs/images/letters.png" width="45%" alt="The wheel: eight petals of four letters around a centre circle, with suggested words around the ring and button labels on the outer ring">
+  <img src="docs/images/function.png" width="45%" alt="The function layer: F-keys, navigation keys, Ctrl, Shift, Alt and Win, cut, copy and paste icons, and arrow keys in the centre">
+</p>
+<p align="center">
+  <img src="docs/images/corrections.png" width="30%" alt="Corrections for a misspelt word shown on the word ring">
+  <img src="docs/images/emoji.png" width="30%" alt="The emoji wheel">
+</p>
+<p align="center">
+  <img src="docs/images/settings.png" width="80%" alt="The More settings panel beside the wheel">
+</p>
+
+Pictures drawn from the plugin's own code with the default settings (`decky/render-readme.sh`).
+
 - Left stick picks one of 8 petals; X/Y/B/A types that petal's 4 characters.
 - Emoji: Y (stick centred) cycles Categories > Most used > Recently used > Skin tone.
   On Skin tone, point at a tone and press any face button.
